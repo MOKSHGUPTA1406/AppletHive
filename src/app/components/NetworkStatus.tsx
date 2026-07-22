@@ -2,46 +2,42 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Wifi, WifiOff, AlertCircle } from "lucide-react";
 import { Badge } from "./ui/badge";
+import { useSettings } from "@/app/context/SettingsContext";
 
 type NetworkStatus = "online" | "offline" | "slow";
 
 export default function NetworkStatus() {
+  const { settings } = useSettings();
   const [status, setStatus] = useState<NetworkStatus>("online");
 
   useEffect(() => {
-    // Simulate network status changes for demo
-    const interval = setInterval(() => {
-      const rand = Math.random();
-      if (rand > 0.95) {
-        setStatus("slow");
-        setTimeout(() => setStatus("online"), 3000);
-      } else if (rand > 0.98) {
-        setStatus("offline");
-        setTimeout(() => setStatus("online"), 2000);
-      }
-    }, 5000);
+    const handleOnline = () => setStatus("online");
+    const handleOffline = () => setStatus("offline");
 
-    return () => clearInterval(interval);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
   }, []);
 
   const config = {
     online: {
       icon: Wifi,
-      label: "Online",
-      color: "bg-success text-success-foreground",
-      iconColor: "text-success",
+      label: `Connected to ${settings.network}`,
+      color: "bg-success/90 text-success-foreground",
     },
     offline: {
       icon: WifiOff,
-      label: "Offline",
+      label: "Network Offline",
       color: "bg-destructive text-destructive-foreground",
-      iconColor: "text-destructive",
     },
     slow: {
       icon: AlertCircle,
       label: "Slow Connection",
       color: "bg-warning text-warning-foreground",
-      iconColor: "text-warning",
     },
   };
 
@@ -58,7 +54,7 @@ export default function NetworkStatus() {
           transition={{ duration: 0.3 }}
           className="fixed bottom-6 right-6 z-50"
         >
-          <Badge className={`${current.color} px-4 py-2 shadow-lg gap-2`}>
+          <Badge className={`${current.color} px-4 py-2 shadow-lg gap-2 backdrop-blur-sm`}>
             <Icon className="w-4 h-4" />
             <span className="font-medium">{current.label}</span>
           </Badge>

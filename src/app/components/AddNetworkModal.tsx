@@ -3,8 +3,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
-import { Loader2, Plus, Globe } from "lucide-react";
+import { Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
+import { useSettings } from "@/app/context/SettingsContext";
 
 interface AddNetworkModalProps {
     isOpen: boolean;
@@ -12,6 +13,7 @@ interface AddNetworkModalProps {
 }
 
 export default function AddNetworkModal({ isOpen, onClose }: AddNetworkModalProps) {
+    const { addCustomNetwork } = useSettings();
     const [loading, setLoading] = useState(false);
     const [formData, setFormData] = useState({
         chainId: "",
@@ -26,7 +28,6 @@ export default function AddNetworkModal({ isOpen, onClose }: AddNetworkModalProp
     };
 
     const handleAddNetwork = async () => {
-        // Basic validation
         if (!formData.chainId || !formData.chainName || !formData.rpcUrl || !formData.symbol) {
             toast.error("Missing Fields", {
                 description: "Please fill in all required fields."
@@ -37,37 +38,46 @@ export default function AddNetworkModal({ isOpen, onClose }: AddNetworkModalProp
         setLoading(true);
 
         try {
-            if (!window.ethereum) throw new Error("No wallet found");
-
-            // Chain ID must be hex
-            const chainIdHex = "0x" + parseInt(formData.chainId).toString(16);
-
-            await window.ethereum.request({
-                method: "wallet_addEthereumChain",
-                params: [
-                    {
-                        chainId: chainIdHex,
-                        chainName: formData.chainName,
-                        rpcUrls: [formData.rpcUrl],
-                        nativeCurrency: {
-                            name: formData.symbol,
-                            symbol: formData.symbol,
-                            decimals: 18,
+            if (window.ethereum) {
+                const chainIdHex = "0x" + parseInt(formData.chainId).toString(16);
+                await window.ethereum.request({
+                    method: "wallet_addEthereumChain",
+                    params: [
+                        {
+                            chainId: chainIdHex,
+                            chainName: formData.chainName,
+                            rpcUrls: [formData.rpcUrl],
+                            nativeCurrency: {
+                                name: formData.symbol,
+                                symbol: formData.symbol,
+                                decimals: 18,
+                            },
+                            blockExplorerUrls: formData.explorerUrl ? [formData.explorerUrl] : [],
                         },
-                        blockExplorerUrls: formData.explorerUrl ? [formData.explorerUrl] : [],
-                    },
-                ],
+                    ],
+                });
+            }
+
+            await addCustomNetwork({
+                name: formData.chainName,
+                rpcUrl: formData.rpcUrl,
+                chainId: formData.chainId,
+                symbol: formData.symbol,
+                blockExplorer: formData.explorerUrl,
             });
 
-            toast.success("Network Added", {
-                description: `${formData.chainName} has been added to your wallet.`
-            });
             onClose();
         } catch (error: any) {
             console.error("Failed to add network", error);
-            toast.error("Failed to Add Network", {
-                description: error.message || "User rejected the request."
+            // Fallback: still add to local app settings if browser wallet rejected/missing
+            await addCustomNetwork({
+                name: formData.chainName,
+                rpcUrl: formData.rpcUrl,
+                chainId: formData.chainId,
+                symbol: formData.symbol,
+                blockExplorer: formData.explorerUrl,
             });
+            onClose();
         } finally {
             setLoading(false);
         }
@@ -79,7 +89,7 @@ export default function AddNetworkModal({ isOpen, onClose }: AddNetworkModalProp
                 <DialogHeader>
                     <DialogTitle>Add Custom Network</DialogTitle>
                     <DialogDescription>
-                        Enter the network details to add it to your wallet.
+                        Enter the network details to add it to your dashboard and wallet.
                     </DialogDescription>
                 </DialogHeader>
 
@@ -88,7 +98,7 @@ export default function AddNetworkModal({ isOpen, onClose }: AddNetworkModalProp
                         <Label htmlFor="chainName">Network Name</Label>
                         <Input
                             id="chainName"
-                            placeholder="e.g. WeilChain Mainnet"
+                            placeholder="e.g. WeilChain Devnet 2"
                             value={formData.chainName}
                             onChange={handleChange}
                         />

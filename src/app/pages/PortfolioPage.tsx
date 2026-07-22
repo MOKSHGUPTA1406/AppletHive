@@ -5,12 +5,11 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   DollarSign,
-  Activity,
   Zap,
-  Clock,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
-import { Badge } from "../components/ui/badge";
 import { Progress } from "../components/ui/progress";
 import {
   LineChart,
@@ -33,17 +32,16 @@ import { useState, useEffect, useMemo } from "react";
 import { useTheme } from "next-themes";
 import { endpoints } from "@/services/api";
 import { getSocket } from "@/services/socket";
+import { useSettings } from "@/app/context/SettingsContext";
 
-// ... (keep constants if they were here, but they are gone/replaced by dynamic data in previous step)
-
-export default function PortfolioPage({ isWalletConnected, walletAddress }: PortfolioPageProps) {
+export default function PortfolioPage({ isWalletConnected }: PortfolioPageProps) {
   const { resolvedTheme } = useTheme();
+  const { settings, updateSettings } = useSettings();
   const [executions, setExecutions] = useState<any[]>([]);
   const [mounted, setMounted] = useState(false);
+  const [overrideShowBalance, setOverrideShowBalance] = useState<boolean | null>(null);
 
-  const isDark = mounted && resolvedTheme === "dark";
-  const axisColor = isDark ? "#E2E8F0" : "#64748B"; // zinc-200 : slate-500
-  const gridColor = isDark ? "#475569" : "#E2E8F0"; // slate-600 : slate-200
+  const isBalanceVisible = overrideShowBalance !== null ? overrideShowBalance : settings.showBalance;
 
   useEffect(() => {
     setMounted(true);
@@ -64,7 +62,7 @@ export default function PortfolioPage({ isWalletConnected, walletAddress }: Port
 
   const loadData = async () => {
     try {
-      const data = await endpoints.executions.list();
+      const data = await endpoints.executions.list(-1); // Fetch all for stats
       setExecutions(data);
     } catch (error) {
       console.error("Failed to load portfolio data", error);
@@ -82,30 +80,15 @@ export default function PortfolioPage({ isWalletConnected, walletAddress }: Port
   };
 
   const stats = useMemo(() => {
-    // Return dummy stats if no/low activity
-    if (executions.length <= 1) {
-      return {
-        totalExecutions: 45,
-        totalSpent: 12500,
-        avgGas: 278,
-        walletBalance: 37500
-      };
-    }
-
     const totalExecutions = executions.length;
-    // Calculate total spent only for non-failed? Or all? Usually gas is spent regardless, but let's assume 'fee' or 'gasCost' is accurate.
-    // Using 'fee' from execution object if available, else fallback or 0.
     const totalSpent = executions.reduce((acc, curr) => acc + (Number(curr.fee) || Number(curr.gasCost) || 0), 0);
     const avgGas = totalExecutions > 0 ? Math.round(totalSpent / totalExecutions) : 0;
-
-    // Mock wallet balance starting at 50,000 minus spent
     const walletBalance = 50000 - totalSpent;
 
     return { totalExecutions, totalSpent, avgGas, walletBalance };
   }, [executions]);
 
   const chartData = useMemo(() => {
-    // Group by Month
     const months: Record<string, { executions: number; spent: number }> = {};
     const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -118,47 +101,8 @@ export default function PortfolioPage({ isWalletConnected, walletAddress }: Port
       months[monthKey].spent += (Number(exec.fee) || Number(exec.gasCost) || 0);
     });
 
-    // Fill in last 6 months or just show available
-    // For simplicity, showing all available months sorted
-    // Or just mapping the 'months' object to array
-    // If empty, providing some placeholders? No, let's show real data.
-    // However, for the demo to look good if empty, we might keep mock data if executions.length === 0? 
-    // User wants "make these update", so real data is preferred.
-
-    // Use dummy data if mostly empty or just one month to show a nice graph
-    if (Object.keys(months).length < 2) {
-      const dummyPerformance = [];
-      const dummyActivity = [];
-      const today = new Date();
-
-      for (let i = 5; i >= 0; i--) {
-        const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
-        const mName = monthNames[d.getMonth()];
-
-        // Create a realistic-looking increasing trend
-        const progressFactor = (6 - i) / 6; // 0.16 to 1.0
-
-        dummyPerformance.push({
-          date: mName,
-          value: Math.floor(1000 + (progressFactor * 5000) + (Math.random() * 500))
-        });
-
-        dummyActivity.push({
-          month: mName,
-          executions: Math.floor(10 + (progressFactor * 20) + (Math.random() * 5))
-        });
-      }
-
-      return {
-        performance: dummyPerformance,
-        activity: dummyActivity
-      };
-    }
-
     const sortedMonths = Object.keys(months).sort((a, b) => monthNames.indexOf(a) - monthNames.indexOf(b));
 
-    // Accumulate spending for "Spending Over Time" (Performance)? Or just monthly? Area chart usually implies trend.
-    // "Cumulative spending" was the description.
     let cumulativeSpent = 0;
     const performance = sortedMonths.map(m => {
       cumulativeSpent += months[m].spent;
@@ -171,16 +115,6 @@ export default function PortfolioPage({ isWalletConnected, walletAddress }: Port
   }, [executions]);
 
   const topAppletsList = useMemo(() => {
-    // Return dummy applets if no/low activity
-    if (executions.length <= 1) {
-      return [
-        { name: "DeFi Aggregator", executions: 25, spent: 5000, change: 12 },
-        { name: "NFT Minter", executions: 18, spent: 3400, change: -5 },
-        { name: "Token Swap", executions: 15, spent: 2100, change: 8 },
-        { name: "Yield Farmer", executions: 10, spent: 1800, change: 3 },
-        { name: "DAO Voter", executions: 8, spent: 900, change: -1 }
-      ];
-    }
     const appletMap: Record<string, { name: string; executions: number; spent: number }> = {};
 
     executions.forEach(exec => {
@@ -193,8 +127,9 @@ export default function PortfolioPage({ isWalletConnected, walletAddress }: Port
     return Object.values(appletMap)
       .sort((a, b) => b.executions - a.executions)
       .slice(0, 5)
-      .map(applet => ({ ...applet, change: 0 })); // Change is hard to calc without historical data
+      .map(applet => ({ ...applet, change: 0 }));
   }, [executions]);
+
   if (!isWalletConnected) {
     return (
       <div className="h-full flex items-center justify-center">
@@ -227,7 +162,7 @@ export default function PortfolioPage({ isWalletConnected, walletAddress }: Port
             transition={{ duration: 0.4 }}
           >
             <h1 className="text-3xl font-semibold text-foreground mb-2">Portfolio</h1>
-            <p className="text-muted-foreground">Track your applet executions and spending</p>
+            <p className="text-muted-foreground">Track your applet executions and spending on {settings.network}</p>
           </motion.div>
         </div>
       </div>
@@ -247,9 +182,18 @@ export default function PortfolioPage({ isWalletConnected, walletAddress }: Port
                 <div className="bg-primary/10 text-primary p-3 rounded-xl">
                   <Wallet className="w-5 h-5" />
                 </div>
+                <button
+                  onClick={() => setOverrideShowBalance(!isBalanceVisible)}
+                  className="text-muted-foreground hover:text-foreground transition-colors p-1"
+                  title={isBalanceVisible ? "Hide Balance" : "Show Balance"}
+                >
+                  {isBalanceVisible ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
               </div>
               <p className="text-sm text-muted-foreground mb-1">Wallet Balance</p>
-              <p className="text-2xl font-semibold text-foreground mb-2">{stats.walletBalance.toLocaleString()} WEI</p>
+              <p className="text-2xl font-semibold text-foreground mb-2 font-mono">
+                {isBalanceVisible ? `${stats.walletBalance.toLocaleString()} WEI` : "•••••••• WEI"}
+              </p>
               <div className="flex items-center gap-1 text-sm text-success">
                 <ArrowUpRight className="w-3 h-3" />
                 <span>+8.5%</span>
@@ -265,7 +209,9 @@ export default function PortfolioPage({ isWalletConnected, walletAddress }: Port
                 </div>
               </div>
               <p className="text-sm text-muted-foreground mb-1">Total Spent</p>
-              <p className="text-2xl font-semibold text-foreground mb-2">{stats.totalSpent.toLocaleString()} WEI</p>
+              <p className="text-2xl font-semibold text-foreground mb-2 font-mono">
+                {isBalanceVisible ? `${stats.totalSpent.toLocaleString()} WEI` : "•••••••• WEI"}
+              </p>
               <div className="flex items-center gap-1 text-sm text-muted-foreground">
                 <ArrowUpRight className="w-3 h-3" />
                 <span>+12%</span>
@@ -459,8 +405,8 @@ export default function PortfolioPage({ isWalletConnected, walletAddress }: Port
                         </div>
                       </div>
                       <div className="text-right">
-                        <p className="text-sm font-semibold text-foreground">
-                          {applet.spent.toLocaleString()} WEI
+                        <p className="text-sm font-semibold text-foreground font-mono">
+                          {isBalanceVisible ? `${applet.spent.toLocaleString()} WEI` : "•••• WEI"}
                         </p>
                         <div
                           className={`text-xs flex items-center gap-1 justify-end ${applet.change >= 0 ? "text-success" : "text-destructive"

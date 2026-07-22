@@ -52,10 +52,10 @@ export default function HomePage({ isWalletConnected }: HomePageProps) {
             transition={{ duration: 0.4, ease: [0.4, 0, 0.2, 1] }}
           >
             <h1 className="text-3xl font-semibold text-foreground mb-2">
-              Welcome to Wi-Chain Portal
+              Welcome to AppletHive
             </h1>
             <p className="text-muted-foreground">
-              Discover and execute decentralized applets on the WeilChain network
+              Discover and execute decentralized applets on the AppletHive network
             </p>
           </motion.div>
         </div>

@@ -8,6 +8,7 @@ const prisma = new PrismaClient();
 router.get('/', async (req, res) => {
     // Read wallet address from header or query
     const walletAddress = req.headers['x-wallet-address'] as string;
+    const limit = req.query.limit ? parseInt(req.query.limit as string) : 20;
 
     if (!walletAddress) {
         res.status(400).json({ error: 'Wallet address header required' });
@@ -29,7 +30,7 @@ router.get('/', async (req, res) => {
             where: { userId: user.id },
             include: { applet: true },
             orderBy: { timestamp: 'desc' },
-            take: 20 // Limit to last 20
+            take: limit === -1 ? undefined : limit // -1 for all
         });
 
         res.json(executions);
@@ -61,13 +62,15 @@ router.post('/', async (req, res) => {
             return;
         }
 
-        // Create "Pending" execution
+        // Create "Pending" execution with transaction details
         const execution = await prisma.execution.create({
             data: {
                 status: 'pending',
                 fee: applet.gasCost,
                 appletId: applet.id,
                 userId: user.id,
+                txHash: req.body.txHash,
+                platformFee: req.body.platformFee,
             },
             include: { applet: true }
         });

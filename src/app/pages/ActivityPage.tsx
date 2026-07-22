@@ -4,13 +4,13 @@ import {
   CheckCircle2,
   XCircle,
   Clock,
-  Filter,
   Calendar,
   Search,
   Download,
   ExternalLink,
-  TrendingUp,
   Activity as ActivityIcon,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
 import { Badge } from "../components/ui/badge";
@@ -24,14 +24,13 @@ import {
   SelectValue,
 } from "../components/ui/select";
 import { Separator } from "../components/ui/separator";
+import { endpoints } from "@/services/api";
+import { useSettings } from "@/app/context/SettingsContext";
 
 interface ActivityPageProps {
   isWalletConnected: boolean;
   walletAddress: string;
 }
-
-import { endpoints } from "@/services/api";
-// ... imports
 
 const statusConfig = {
   success: {
@@ -58,6 +57,7 @@ const statusConfig = {
 };
 
 export default function ActivityPage({ isWalletConnected }: ActivityPageProps) {
+  const { settings } = useSettings();
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [activities, setActivities] = useState<any[]>([]);
@@ -96,6 +96,12 @@ export default function ActivityPage({ isWalletConnected }: ActivityPageProps) {
     pending: activities.filter((i) => i.status === "pending").length,
   };
 
+  const formatTxHash = (hash?: string) => {
+    if (!hash) return "••••••••••••••••";
+    if (!settings.showActivity) return `${hash.substring(0, 6)}...••••`;
+    return `${hash.substring(0, 10)}...${hash.substring(hash.length - 4)}`;
+  };
+
   if (!isWalletConnected) {
     return (
       <div className="h-full flex items-center justify-center">
@@ -128,7 +134,7 @@ export default function ActivityPage({ isWalletConnected }: ActivityPageProps) {
             transition={{ duration: 0.4 }}
           >
             <h1 className="text-3xl font-semibold text-foreground mb-2">Activity</h1>
-            <p className="text-muted-foreground">View all your applet execution history</p>
+            <p className="text-muted-foreground">View all your applet execution history on {settings.network}</p>
           </motion.div>
         </div>
       </div>
@@ -213,11 +219,17 @@ export default function ActivityPage({ isWalletConnected }: ActivityPageProps) {
           transition={{ duration: 0.4, delay: 0.3 }}
         >
           <Card className="border-border">
-            <CardHeader>
-              <CardTitle>Execution History</CardTitle>
-              <CardDescription>
-                Showing {filteredActivity.length} of {activities.length} executions
-              </CardDescription>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle>Execution History</CardTitle>
+                <CardDescription>
+                  Showing {filteredActivity.length} of {activities.length} executions
+                </CardDescription>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-muted-foreground bg-muted px-3 py-1.5 rounded-lg border border-border">
+                {settings.showActivity ? <Eye className="w-3.5 h-3.5 text-success" /> : <EyeOff className="w-3.5 h-3.5 text-warning" />}
+                <span>{settings.showActivity ? "Public Visibility" : "Private Mode Enabled"}</span>
+              </div>
             </CardHeader>
             <CardContent>
               <div className="space-y-3">
@@ -254,9 +266,8 @@ export default function ActivityPage({ isWalletConnected }: ActivityPageProps) {
                                 <Calendar className="w-3.5 h-3.5" />
                                 <span>{new Date(item.timestamp).toLocaleString()}</span>
                               </div>
-                              {/* Placeholder for missing txHash */}
                               <span>•</span>
-                              <span className="font-mono">{item.id.substring(0, 10)}...</span>
+                              <span className="font-mono">{formatTxHash(item.txHash || item.id)}</span>
                               <Button
                                 variant="ghost"
                                 size="sm"
@@ -272,7 +283,9 @@ export default function ActivityPage({ isWalletConnected }: ActivityPageProps) {
                         </div>
                         <div className="text-right">
                           {item.status !== "pending" && (
-                            <p className="font-semibold text-foreground">{item.fee || 0} WEI</p>
+                            <p className="font-semibold text-foreground font-mono">
+                              {settings.showBalance ? `${item.fee || 0} WEI` : "•••• WEI"}
+                            </p>
                           )}
                           <p className="text-xs text-muted-foreground mt-1">{new Date(item.timestamp).toLocaleTimeString()}</p>
                         </div>
@@ -280,7 +293,6 @@ export default function ActivityPage({ isWalletConnected }: ActivityPageProps) {
                       <Separator className="my-3" />
                       <div className="flex items-center justify-between">
                         <div className="text-xs text-muted-foreground">
-                          {/* We might not have params stored in all execution records yet */}
                           <span className="font-medium">Applet ID:</span>{" "}
                           <code className="bg-background px-2 py-0.5 rounded">
                             {item.appletId}
@@ -290,6 +302,9 @@ export default function ActivityPage({ isWalletConnected }: ActivityPageProps) {
                     </motion.div>
                   );
                 })}
+                {filteredActivity.length === 0 && (
+                  <div className="text-center text-muted-foreground py-12">No activity records found.</div>
+                )}
               </div>
             </CardContent>
           </Card>

@@ -22,6 +22,15 @@ const io = new Server(httpServer, {
 app.use(cors());
 app.use(express.json());
 
+// Serve uploaded applets (WASM files)
+app.use('/uploads', express.static('uploads', {
+    setHeaders: (res, path) => {
+        if (path.endsWith('.wasm')) {
+            res.set('Content-Type', 'application/wasm');
+        }
+    }
+}));
+
 // Inject io into request
 app.use((req, res, next) => {
     (req as any).io = io;

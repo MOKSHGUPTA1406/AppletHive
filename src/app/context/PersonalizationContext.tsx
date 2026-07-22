@@ -1,4 +1,5 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import { createContext, useContext, ReactNode } from "react";
+import { useSettings } from "./SettingsContext";
 
 interface PersonalizationContextType {
     compactMode: boolean;
@@ -8,18 +9,14 @@ interface PersonalizationContextType {
 const PersonalizationContext = createContext<PersonalizationContextType | undefined>(undefined);
 
 export function PersonalizationProvider({ children }: { children: ReactNode }) {
-    const [compactMode, setCompactMode] = useState(() => {
-        return localStorage.getItem("compactMode") === "true";
-    });
+    const { settings, updateSettings } = useSettings();
 
-    useEffect(() => {
-        localStorage.setItem("compactMode", String(compactMode));
-        if (compactMode) document.body.classList.add("compact-mode");
-        else document.body.classList.remove("compact-mode");
-    }, [compactMode]);
+    const setCompactMode = (value: boolean) => {
+        updateSettings({ compactMode: value });
+    };
 
     return (
-        <PersonalizationContext.Provider value={{ compactMode, setCompactMode }}>
+        <PersonalizationContext.Provider value={{ compactMode: settings.compactMode, setCompactMode }}>
             {children}
         </PersonalizationContext.Provider>
     );
@@ -28,7 +25,16 @@ export function PersonalizationProvider({ children }: { children: ReactNode }) {
 export function usePersonalization() {
     const context = useContext(PersonalizationContext);
     if (context === undefined) {
-        throw new Error("usePersonalization must be used within a PersonalizationProvider");
+        // Fallback to useSettings directly if provider omitted
+        try {
+            const { settings, updateSettings } = useSettings();
+            return {
+                compactMode: settings.compactMode,
+                setCompactMode: (value: boolean) => updateSettings({ compactMode: value }),
+            };
+        } catch {
+            throw new Error("usePersonalization must be used within a PersonalizationProvider or SettingsProvider");
+        }
     }
     return context;
 }

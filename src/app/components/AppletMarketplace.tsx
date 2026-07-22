@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Search, Filter, SlidersHorizontal } from "lucide-react";
-import { endpoints } from "@/services/api";
-import { useEffect } from "react";
+import { Search, Filter, SlidersHorizontal, Loader2 } from "lucide-react";
+import { useApplets } from "@/hooks/useApplets";
+import PublishAppletModal from "./PublishAppletModal";
 import AppletCard from "./AppletCard";
 import CategoryFilter from "./CategoryFilter";
 import { Input } from "./ui/input";
@@ -26,13 +26,9 @@ export default function AppletMarketplace({
   selectedCategory,
   onCategoryChange,
 }: AppletMarketplaceProps) {
-  const [applets, setApplets] = useState<any[]>([]);
+  const { applets, isLoading, refreshApplets } = useApplets();
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<"name_asc" | "name_desc" | "gas_asc" | "gas_desc">("name_asc");
-
-  useEffect(() => {
-    endpoints.applets.list().then(setApplets).catch(console.error);
-  }, []);
 
   const filteredApplets = applets
     .filter((applet) => {
@@ -60,11 +56,16 @@ export default function AppletMarketplace({
   return (
     <div className="space-y-6">
       <Card className="border-border">
-        <CardHeader>
-          <CardTitle>Applet Marketplace</CardTitle>
-          <CardDescription>
-            Discover and execute cross-pod applets on the WeilChain network
-          </CardDescription>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <div>
+            <CardTitle>Applet Marketplace</CardTitle>
+            <CardDescription>
+              Discover and execute cross-pod applets on the WeilChain network
+            </CardDescription>
+          </div>
+          {isWalletConnected && (
+            <PublishAppletModal onSuccess={refreshApplets} />
+          )}
         </CardHeader>
         <CardContent className="space-y-6">
           {/* Search and Filters */}
@@ -107,7 +108,11 @@ export default function AppletMarketplace({
 
           {/* Applet Grid */}
           <div className="min-h-[400px]">
-            {filteredApplets.length === 0 ? (
+            {isLoading ? (
+              <div className="flex items-center justify-center h-[400px]">
+                <Loader2 className="w-8 h-8 animate-spin text-primary" />
+              </div>
+            ) : filteredApplets.length === 0 ? (
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}

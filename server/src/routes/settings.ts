@@ -4,6 +4,31 @@ import { PrismaClient } from '@prisma/client';
 const router = Router();
 const prisma = new PrismaClient();
 
+const validFields = [
+    'emailNotifications',
+    'executionAlerts',
+    'marketplaceUpdates',
+    'securityAlerts',
+    'showBalance',
+    'showActivity',
+    'analyticsEnabled',
+    'network',
+    'autoGasOptimization',
+    'maxGasPrice',
+    'slippageTolerance',
+    'transactionDeadline',
+];
+
+const sanitizeData = (data: any) => {
+    const clean: Record<string, any> = {};
+    for (const key of validFields) {
+        if (data[key] !== undefined) {
+            clean[key] = data[key];
+        }
+    }
+    return clean;
+};
+
 // GET /api/settings
 router.get('/', async (req, res) => {
     const walletAddress = req.headers['x-wallet-address'] as string;
@@ -24,7 +49,6 @@ router.get('/', async (req, res) => {
             return;
         }
 
-        // If settings don't exist, return defaults (or create them)
         if (!user.settings) {
             const newSettings = await prisma.settings.create({
                 data: { userId: user.id },
@@ -61,11 +85,13 @@ router.put('/', async (req, res) => {
             return;
         }
 
+        const cleanData = sanitizeData(settingsData);
+
         const updatedSettings = await prisma.settings.upsert({
             where: { userId: user.id },
-            update: settingsData,
+            update: cleanData,
             create: {
-                ...settingsData,
+                ...cleanData,
                 userId: user.id,
             },
         });

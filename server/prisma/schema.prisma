@@ -54,6 +54,7 @@ model Applet {
   securityStatus String    @default("Verified")
   version     String       @default("v1.0.0")
   compliance  String       @default("None")
+  wasmPath    String?      // Path to the uploaded WASM binary
   executions  Execution[]
 }
 
@@ -66,4 +67,6 @@ model Execution {
   applet    Applet   @relation(fields: [appletId], references: [id])
   userId    String
   user      User     @relation(fields: [userId], references: [id])
+  txHash    String?
+  platformFee Float?
 }
